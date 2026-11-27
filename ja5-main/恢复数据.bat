@@ -28,7 +28,8 @@ if not defined MYSQL (
 
 set "FAILED=0"
 
-echo [1/4] 建库建表 + 内容迁移...for %%f in (
+echo [1/4] 建库建表 + 内容迁移...
+for %%f in (
   init-db.sql
   migrate-category.sql
   migrate-novel.sql

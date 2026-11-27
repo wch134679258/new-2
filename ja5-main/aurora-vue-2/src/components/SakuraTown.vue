@@ -35,19 +35,6 @@
               <stop offset=".55" stop-color="#c7d7ad" />
               <stop offset="1" stop-color="#aec493" />
             </linearGradient>
-            <linearGradient id="cliffR" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stop-color="#b79cae" />
-              <stop offset="1" stop-color="#8f7690" />
-            </linearGradient>
-            <linearGradient id="cliffL" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stop-color="#9a7f99" />
-              <stop offset="1" stop-color="#74617d" />
-            </linearGradient>
-            <linearGradient id="bellyGrad" x1=".5" y1="0" x2=".5" y2="1">
-              <stop offset="0" stop-color="#83708a" />
-              <stop offset=".55" stop-color="#6f5c78" />
-              <stop offset="1" stop-color="#544660" />
-            </linearGradient>
             <linearGradient id="pathGrad" x1="0" y1="0" x2="1" y2="1">
               <stop offset="0" stop-color="#f6e8dd" />
               <stop offset="1" stop-color="#e9d3cc" />
@@ -71,11 +58,6 @@
               <stop offset=".55" stop-color="#ffdbe2" />
               <stop offset="1" stop-color="#f7b3c4" />
             </radialGradient>
-            <linearGradient id="fallGrad" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stop-color="#bfe3ef" />
-              <stop offset=".55" stop-color="#d7eef7" />
-              <stop offset="1" stop-color="#f2fbfe" stop-opacity=".25" />
-            </linearGradient>
             <radialGradient id="lampGlow">
               <stop offset="0" stop-color="#fff3c9" stop-opacity=".9" />
               <stop offset=".35" stop-color="#ffe3ad" stop-opacity=".42" />
@@ -101,41 +83,26 @@
             <clipPath id="islandClip">
               <path :d="island.grass" />
             </clipPath>
+            <!-- 地块网格只在小镇核心清楚，往外淡出：地面铺满整屏之后，
+                 一层均匀的白线会像制图纸，边缘也会露出「网格到这儿为止」的方框 -->
+            <radialGradient id="gridFade" gradientUnits="userSpaceOnUse" :cx="plaza.cx" :cy="plaza.cy" r="720">
+              <stop offset="0" stop-color="#fff" stop-opacity="1" />
+              <stop offset=".42" stop-color="#fff" stop-opacity=".55" />
+              <stop offset="1" stop-color="#fff" stop-opacity="0" />
+            </radialGradient>
+            <mask id="gridMask">
+              <rect :x="plaza.cx - 1100" :y="plaza.cy - 900" width="2200" height="1800" fill="url(#gridFade)" />
+            </mask>
           </defs>
 
-          <!-- 天空里的云：落在岛后面，慢慢横移 -->
-          <g class="clouds" aria-hidden="true">
-            <g class="cloud cloud--a" fill="#fff9f6" opacity=".72">
-              <ellipse cx="196" cy="92" rx="86" ry="21" />
-              <ellipse cx="162" cy="82" rx="44" ry="24" />
-              <ellipse cx="228" cy="78" rx="52" ry="27" />
-            </g>
-            <g class="cloud cloud--b" fill="#fff7f4" opacity=".56">
-              <ellipse cx="762" cy="66" rx="96" ry="19" />
-              <ellipse cx="726" cy="56" rx="42" ry="22" />
-              <ellipse cx="800" cy="53" rx="50" ry="24" />
-            </g>
-            <g class="cloud cloud--c" fill="#fffaf7" opacity=".44">
-              <ellipse cx="520" cy="34" rx="72" ry="15" />
-              <ellipse cx="492" cy="27" rx="34" ry="18" />
-            </g>
-          </g>
-
-          <!-- ---------- 小岛本体 ---------- -->
+          <!-- ---------- 地面本体：一整片，四条岸都在画框外 ---------- -->
           <g class="island">
-            <path :d="island.belly" fill="url(#bellyGrad)" />
-            <g class="island__rock" opacity=".28">
-              <path v-for="(d, i) in island.rockLines" :key="`rk${i}`" :d="d" fill="none"
-                    stroke="#4d3c54" stroke-width="1.4" stroke-linecap="round" />
-            </g>
-            <path :d="island.cliffLeft" fill="url(#cliffL)" />
-            <path :d="island.cliffRight" fill="url(#cliffR)" />
             <path :d="island.grass" fill="url(#grassGrad)" />
           </g>
 
           <!-- ---------- 地面：网格、草地、广场、道路、水、花圃 ---------- -->
           <g clip-path="url(#islandClip)">
-            <path :d="ground.grid" fill="none" stroke="#ffffff" stroke-width="1" opacity=".22" />
+            <path :d="ground.grid" fill="none" stroke="#ffffff" stroke-width="1" opacity=".22" mask="url(#gridMask)" />
 
             <path v-for="(p, i) in ground.patches" :key="`pt${i}`" :d="p.d" :fill="p.fill" :opacity="p.o" />
             <path v-for="(d, i) in ground.tufts" :key="`tf${i}`" :d="d" fill="none"
@@ -213,6 +180,11 @@
             <ellipse v-for="(p, i) in stream.pebbles" :key="`pb${i}`"
                      :cx="p.cx" :cy="p.cy" :rx="p.rx" :ry="p.ry" :fill="p.fill" opacity=".9" />
 
+            <!-- 引水渠：跟小溪同款三层，宽度压到三分之一 -->
+            <path :d="canal.bank" fill="#c1a7ae" opacity=".5" />
+            <path :d="canal.shallow" fill="#cfe8ee" />
+            <path :d="canal.mid" fill="#a6cfdb" />
+
             <!-- 后院矮墙 -->
             <path v-for="(w, i) in ground.backWalls" :key="`bw${i}`" :d="w.d" :fill="w.fill" />
 
@@ -223,21 +195,6 @@
                       :fill="pt[3]" opacity=".95" />
             </g>
           </g>
-
-          <!-- 岛边的小瀑布：溪水从这里落进云里 -->
-          <g class="waterfall">
-            <path :d="waterfall.sheet" fill="url(#fallGrad)" opacity=".95" />
-            <path :d="waterfall.shine" fill="none" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" opacity=".7" />
-            <ellipse v-for="(f, i) in waterfall.foam" :key="`fm${i}`" :cx="f.cx" :cy="f.cy" :rx="f.rx" :ry="f.ry"
-                     fill="#eaf7fc" opacity=".45" />
-            <g class="waterfall__splash" opacity=".8">
-              <path v-for="(d, i) in waterfall.splash" :key="`sp${i}`" :d="d" fill="none"
-                    stroke="#ffffff" stroke-width="1.5" stroke-linecap="round" />
-            </g>
-          </g>
-
-          <!-- 岛的边缘高光，让草地有个厚度 -->
-          <path :d="island.rim" fill="none" stroke="#eaf0d9" stroke-width="3" opacity=".7" />
 
           <!-- ---------- 场景道具：按 x+y 排序，近的压远的 ---------- -->
           <g class="props">
@@ -564,7 +521,7 @@
         <p class="town__eyebrow"><span></span>SAKURA TOWN · 樱花小镇</p>
         <h1>点一下，<br /><em>走进任何一间屋。</em></h1>
         <p class="town__lede">
-          从上往下看，小镇只有巴掌大 —— 九间屋子、一座公园，还有一条开往海边的铁轨。
+          地势一直铺到画框外面 —— 九间屋子散在坡上，一座公园，镇外有田，一条开往海边的铁轨。
         </p>
         <div class="town__actions">
           <button class="town__primary" type="button" @click="go('home')">
@@ -598,7 +555,7 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { stats, visibleStats, levelOf, title, mood, moodMeta } from '../composables/useStats'
 import { motionEnabled } from '../composables/useMotion'
 import { useEconomy } from '../composables/useEconomy'
@@ -668,23 +625,43 @@ function go (key) {
    这是标准的 2.5D 平行投影：没有透视缩放，所以远近一样大，
    看起来像游戏里的俯视地图，但每栋楼都有正面和侧面。
    ========================================================= */
-// 取景框：故意比小岛窄一点 —— 菱形岛的四个角全是空的，
-// 不收紧的话镇子只占屏幕中间一小块。裁掉的是上方天空与前方崖底，建筑全在框内。
-const VBX = -150
-const VBY = 172
-const VBW = 1420
-const VBH = 790
+/* ---------------------------------------------------------
+   取景框：不再是小岛的四个角，而是「一整片铺到画框外」的地面。
+   镜头同时往后退了 1/SPREAD，所以屏幕上的房子比原来小 20% 左右，
+   而房子与房子之间的空地是实打实地拉开了 —— 疏密感来自这里，
+   不是靠在框里硬塞。
+   --------------------------------------------------------- */
+const VBX = -140
+const VBY = 262
+const VBW = 1360
+const VBH = 840
 const HW = 33        // 半格宽
 const HH = 16.5      // 半格高（2:1）
 const OX = 500       // 格子原点在画布上的位置
 const OY = 150
-const G = 23         // map-23：21 -> 23，前方两格留给公共簇（学校 / 车站）
+
+/* =========================================================
+   摊开系数：地图从 23×23 加到 G×G，并把所有「位置」按 SPREAD
+   往外推（相对镇中心），而楼本身的面宽、进深按同一比例收回来。
+   —— 只动位置、不动体量，房子在屏幕上还是原来那么大，
+      它们之间的空地却多了 24%，这就是「不挤」的全部来源。
+   高度 z 是像素，不参与换算，所以楼的高宽比不变。
+   ========================================================= */
+const G = 29
+const SPREAD = 1.24
+const OLD_C = 11.5            // 原来 23 格的中心
+const NEW_C = G / 2           // 现在 29 格的中心：14.5
+const spread = (v) => NEW_C + (v - OLD_C) * SPREAD
+/** 只摊位置、不动体量：楼的面宽 / 进深都过一遍这个 */
+const SZ = (v) => v / SPREAD
 
 const round1 = (n) => Math.round(n * 10) / 10
 const P = (p) => `${round1(p[0])} ${round1(p[1])}`
-/** 格坐标 (gx, gy) + 高度 z → 屏幕坐标 */
+/** 格坐标 (gx, gy) + 高度 z → 屏幕坐标（格坐标先过一遍摊开） */
 function ip (x, y, z = 0) {
-  return [OX + (x - y) * HW, OY + (x + y) * HH - z]
+  const sx = spread(x)
+  const sy = spread(y)
+  return [OX + (sx - sy) * HW, OY + (sx + sy) * HH - z]
 }
 const poly = (pts) => 'M' + pts.map(P).join('L') + 'Z'
 
@@ -782,30 +759,18 @@ function ellipsePath (cx, cy, rx, ry) {
   return `M${round1(cx - rx)} ${round1(cy)}a${round1(rx)} ${round1(ry)} 0 1 0 ${round1(rx * 2)} 0a${round1(rx)} ${round1(ry)} 0 1 0 ${round1(-rx * 2)} 0Z`
 }
 
-/* ---------- 小岛 ---------- */
-const RIM = 26       // 岛的侧壁厚度
-const cTop = ip(0, 0)
-const cRight = ip(G, 0)
-const cBottom = ip(G, G)
-const cLeft = ip(0, G)
-const rimDepth = -RIM
-const cb = ip(G, G, rimDepth)   // 岛底那个前角，岛底曲线都以它为基准
-
+/* ---------- 地面：一块铺到画框外的陆地，不再是浮空岛 ---------- */
+/* 2:1 的菱形要把 16:9 的取景框整个盖住，半边长必须比框的对角还长，
+   所以这里不是「把小岛画大」，而是干脆没有边 —— 四条岸全都落在镜头外，
+   屏幕里任何一点都是实地，底下的岩石、侧壁、瀑布自然也都不需要了。 */
+const LAND = 58
 const island = {
-  grass: poly([cTop, cRight, cBottom, cLeft]),
-  cliffRight: poly([ip(G, 0, 0), ip(G, G, 0), ip(G, G, rimDepth), ip(G, 0, rimDepth)]),
-  cliffLeft: poly([ip(0, G, 0), ip(G, G, 0), ip(G, G, rimDepth), ip(0, G, rimDepth)]),
-  // 岛底：从两个侧角往中间吊成一坨岩石（控制点跟着底角算，改格数不用重画）
-  belly: `M${P(ip(0, G, rimDepth))}L${P(ip(G, G, rimDepth))}L${P(ip(G, 0, rimDepth))}` +
-    `Q${P([cb[0] + 272, cb[1] + 30])} ${P([cb[0] + 24, cb[1] + 56])}` +
-    `Q${P([cb[0] - 258, cb[1] + 22])} ${P(ip(0, G, rimDepth))}Z`,
-  rim: `M${P(cLeft)}L${P(cTop)}L${P(cRight)}`,
-  rockLines: [
-    `M${P([cb[0] - 66, cb[1] - 108])}Q${P([cb[0] - 30, cb[1] - 74])} ${P([cb[0] - 46, cb[1] - 34])}`,
-    `M${P([cb[0] + 58, cb[1] - 112])}Q${P([cb[0] + 88, cb[1] - 78])} ${P([cb[0] + 72, cb[1] - 36])}`,
-    `M${P([cb[0] + 330, cb[1] - 190])}Q${P([cb[0] + 286, cb[1] - 128])} ${P([cb[0] + 250, cb[1] - 64])}`,
-    `M${P([cb[0] - 320, cb[1] - 190])}Q${P([cb[0] - 276, cb[1] - 128])} ${P([cb[0] - 240, cb[1] - 60])}`
-  ]
+  grass: poly([
+    ip(NEW_C - LAND, NEW_C - LAND),
+    ip(NEW_C + LAND, NEW_C - LAND),
+    ip(NEW_C + LAND, NEW_C + LAND),
+    ip(NEW_C - LAND, NEW_C + LAND)
+  ])
 }
 
 /* ---------- 地面：网格 / 广场 / 道路 ---------- */
@@ -840,7 +805,9 @@ function ribbon (pts, w) {
 const PCX = 8.5
 const PCY = 8.5
 const plazaC = ip(PCX, PCY)
-const plaza = { cx: plazaC[0], cy: plazaC[1], rx: 88, ry: 44 }
+// 广场铺装的半径跟地砖一样按 SPREAD 放大：地砖是按格坐标画的，会自动跟着摊，
+// 底下这层椭圆不乘上去就比地砖小一圈，边缘会露出来。
+const plaza = { cx: plazaC[0], cy: plazaC[1], rx: 88 * SPREAD, ry: 44 * SPREAD }
 
 /* 广场地砖：同心方砖（格坐标里的正方形 = 屏幕上的菱形），三圈换明度。
    外圈最亮做「边石」，内圈压深，中心那圈最浅，视觉上往中心收。 */
@@ -885,25 +852,26 @@ function petalPath (cx, cy, len, wide, a) {
 
 const plazaSakura = (() => {
   const { cx, cy } = plaza
+  const K = SPREAD               // 广场整体放大了，纹样跟着一起放大，比例才对
   const petals = []
   for (let i = 0; i < 5; i++) {
     const a = (i / 5) * Math.PI * 2 - Math.PI / 2
-    const px = cx + Math.cos(a) * 56
-    const py = cy + Math.sin(a) * 56 * 0.52
-    petals.push({ d: petalPath(px, py, 52, 15, a) })
+    const px = cx + Math.cos(a) * 56 * K
+    const py = cy + Math.sin(a) * 56 * K * 0.52
+    petals.push({ d: petalPath(px, py, 52 * K, 15 * K, a) })
     // 内层小一号的花瓣，做出「雕进去」的层次
-    petals.push({ d: petalPath(px, py - 1.6, 30, 8.4, a) })
+    petals.push({ d: petalPath(px, py - 1.6, 30 * K, 8.4 * K, a) })
   }
   const stamens = []
   for (let i = 0; i < 10; i++) {
     const a = (i / 10) * Math.PI * 2
-    stamens.push([round1(cx + Math.cos(a) * 28), round1(cy + Math.sin(a) * 28 * 0.52)])
+    stamens.push([round1(cx + Math.cos(a) * 28 * K), round1(cy + Math.sin(a) * 28 * K * 0.52)])
   }
   return {
     petals,
     stamens,
     // 外框：一道细粉圈，把地雕从地砖里「圈」出来
-    frame: { rx: 82, ry: 41 }
+    frame: { rx: 82 * K, ry: 41 * K }
   }
 })()
 
@@ -920,7 +888,11 @@ const ROADS = [
   // ---- 公园入口：住宅巷往南岔一条 ----
   { pts: [[3.3, 8.78], [3.0, 9.5], [2.9, 10.05]], w: 24 },
   // ---- 东侧小径：主街东端 → 集市，把东南角接进路网 ----
-  { pts: [[20.5, 9.25], [21.0, 11.6], [20.5, 13.8], [19.2, 16.0]], w: 24 }
+  { pts: [[20.5, 9.25], [21.0, 11.6], [20.5, 13.8], [19.2, 16.0]], w: 24 },
+  // ---- 田间小路：从铁轨那一头往南拐进田里，一直走到画框外 ----
+  //      地面铺满之后，前景不能只有草地：一条走到画的边上的路，
+  //      比任何"这里还有更多地方"的装饰都直接
+  { pts: [[12.0, 22.6], [12.6, 25.4], [13.6, 28.2], [14.4, 31.4], [15.0, 34.6]], w: 20 }
 ]
 /* 路面分格缝：每隔 0.8 格横着划一道浅缝。
    —— 沿折线在「格坐标」里量距离，再转屏幕算垂线，
@@ -1007,7 +979,9 @@ const flowerColors = ['#ffd4e5', '#e4c6f0', '#fff1db', '#d5e3cf', '#ffc0b0']
 const BED_SPECS = [
   [4.0, 8.6], [9.8, 4.6], [4.0, 3.0], [5.2, 12.4], [14.6, 9.4], [3.4, 7.4],
   [14.4, 2.6], [1.4, 15.4], [19.6, 4.4], [6.9, 4.9], [12.4, 9.5], [5.0, 16.2],
-  [15.0, 12.6], [18.2, 15.0], [19.8, 18.0], [4.2, 19.4]
+  [15.0, 12.6], [18.2, 15.0], [19.8, 18.0], [4.2, 19.4],
+  // 外圈：路走到头之后，草地上得有点颜色，不然远端就是一块纯绿
+  [22.8, 14.6], [17.0, 22.4], [10.8, 24.6], [3.2, 17.8], [23.0, 8.4], [7.4, 19.8]
 ]
 const flowerBeds = BED_SPECS.map(([gx, gy], i) => {
   const [cx, cy] = ip(gx, gy)
@@ -1033,9 +1007,9 @@ const flowerBeds = BED_SPECS.map(([gx, gy], i) => {
       才能把地面压出起伏。边缘用 12 边形 + 正弦抖动，不是椭圆。
    ========================================================= */
 const PATCH_TONES = [
-  { fill: '#9fb87f', o: 0.05 },   // 层一：暗块（低洼/背光）
-  { fill: '#eaf2d4', o: 0.042 },  // 层二：亮块（高处受光）
-  { fill: '#d6d9a2', o: 0.034 }   // 层三：暖块（偏黄的枯草）
+  { fill: '#9fb87f', o: 0.058 },  // 层一：暗块（低洼/背光）
+  { fill: '#eaf2d4', o: 0.05 },   // 层二：亮块（高处受光）
+  { fill: '#d6d9a2', o: 0.042 }   // 层三：暖块（偏黄的枯草）
 ]
 const PATCH_SPECS = [
   // [gx, gy, r, 层]
@@ -1058,7 +1032,32 @@ function blobPath (cx, cy, rx, ry, seed) {
   }
   return poly(pts)
 }
-const patches = PATCH_SPECS.map(([gx, gy, r, layer], i) => {
+/* 镇外的原野：地面铺满整屏之后，取景框外圈不能是一块纯色平板。
+   —— 原来按「半径 19~30 格的同心环」撒，但取景框在格坐标里是一个菱形，
+      从中心到边框最多只有 20.5 格，那一圈几乎全落在画框外面，
+      屏幕上看到的还是同一块平色。所以改成按可见范围铺一张抖动的网格：
+      格距 5.4、中心跳过镇子，剩下正好是那一圈「镇外空草地」。
+      半径按格算，所以镜头怎么推、窗口多宽，外圈都跟着一起走。 */
+const OUTER_SPECS = (() => {
+  const out = []
+  let i = 0
+  for (let gx = -6; gx <= 33; gx += 5.4) {
+    for (let gy = -6; gy <= 32; gy += 5.4) {
+      i++
+      // 取景框中心（FULL_BASE 在格坐标里的中心）附近交给 PATCH_SPECS
+      if (Math.hypot(gx - 13.3, gy - 12.3) < 11.5) continue
+      out.push([
+        gx + Math.sin(i * 2.7) * 1.5,
+        gy + Math.cos(i * 3.9) * 1.5,
+        4.2 + ((i * 3) % 4),
+        i % 3 === 0 ? 1 : 0
+      ])
+    }
+  }
+  return out
+})()
+
+const patches = [...PATCH_SPECS, ...OUTER_SPECS].map(([gx, gy, r, layer], i) => {
   const [cx, cy] = ip(gx, gy)
   const tone = PATCH_TONES[layer]
   return {
@@ -1168,8 +1167,13 @@ const ground = {
   tufts: []
 }
 
-/* ---------- 小溪：从左前方的空地流到岛边，再顺着崖壁落下去 ---------- */
-const STREAM_PTS = [[0.1, 10.8], [0.9, 12.6], [2.2, 14.3], [3.6, 15.7], [5.2, 17.0], [6.3, 19.2], [6.9, 21.2], [7.2, 23.0]]
+/* ---------- 小溪：从左前方的空地一直流到画框外 ----------
+   以前它流到岛边就变成瀑布往下掉；现在没有岛边了，
+   就让它顺着前场的空地继续往前，从取景框下缘出画。 */
+const STREAM_PTS = [
+  [0.1, 10.8], [0.9, 12.6], [2.2, 14.3], [3.6, 15.7], [5.2, 17.0], [6.3, 19.2],
+  [6.9, 21.2], [7.4, 23.6], [8.2, 26.4], [9.0, 29.4], [9.8, 32.4], [10.4, 35.4]
+]
 const stream = {
   bank: ribbon(STREAM_PTS, 38),
   // 水深三级：外侧浅滩 → 中间 → 中心深槽
@@ -1201,32 +1205,18 @@ const stream = {
   })()
 }
 
-// 瀑布：溪水出了岛就往下掉，落在半空里
-const waterfall = (() => {
-  const [fx, fy] = ip(7.2, 23.0)
-  return {
-    sheet: `M${P([fx - 13, fy - 1])}C${P([fx - 12, fy + 18])} ${P([fx - 9, fy + 32])} ${P([fx - 7, fy + 42])}` +
-      `L${P([fx + 9, fy + 42])}C${P([fx + 11, fy + 30])} ${P([fx + 13, fy + 16])} ${P([fx + 14, fy - 1])}Z`,
-    shine: `M${P([fx - 4, fy + 5])}q2 18 3 34`,
-    foam: [
-      { cx: round1(fx + 2), cy: round1(fy + 47), rx: 19, ry: 7 },
-      { cx: round1(fx - 11), cy: round1(fy + 42), rx: 10, ry: 4.5 },
-      { cx: round1(fx + 15), cy: round1(fy + 40), rx: 9, ry: 4 }
-    ],
-    // 落点溅射：从水帘底向外散射的细线，长短不一
-    splash: (() => {
-      const out = []
-      for (let i = 0; i < 7; i++) {
-        const a = -0.8 + i * 0.26
-        const r0 = 6 + (i % 3) * 2
-        const r1 = r0 + 5 + (i % 4) * 2
-        out.push(`M${P([round1(fx + Math.cos(a) * r0), round1(fy + 44 + Math.sin(a) * r0 * 0.4)])}` +
-          `L${P([round1(fx + Math.cos(a) * r1), round1(fy + 44 + Math.sin(a) * r1 * 0.4)])}`)
-      }
-      return out
-    })()
-  }
-})()
+/* ---------- 引水渠：从溪里分一支到西边的水田 ----------
+   —— 少了这一笔，那两块水田就是「凭空蓄着水」的浅色格子。
+   关键：它是地面，不是道具。放进 scene 里按 x+y 排序的话，
+   这条长条物件的尾部深度是 20.4、头部是 22.9，跨过了溪边那棵树（22.6），
+   整条渠会被排到树前面 —— 看上去就像一根架在草上的木梁。
+   所以跟小溪、小路一样归到地面层，永远压在场景道具下面。 */
+const CANAL_PTS = [[5.4, 17.3], [4.3, 17.42], [3.3, 17.48], [2.95, 17.5]]
+const canal = {
+  bank: ribbon(CANAL_PTS, 15),
+  shallow: ribbon(CANAL_PTS, 11),
+  mid: ribbon(CANAL_PTS, 5)
+}
 
 /* ---------- 小溪上的石桥 ---------- */
 const bridge = (() => {
@@ -1245,7 +1235,7 @@ const bridge = (() => {
 })()
 
 /* ---------- 公园：自己的一块草地 + 水池 ---------- */
-const parkSpec = { x: 1.4, y: 9.4, w: 3.4, d: 2.8 }
+const parkSpec = { x: 1.4, y: 9.4, w: SZ(3.4), d: SZ(2.8) }
 const wC = ip(2.35, 10.05)
 const park = {
   patch: poly([
@@ -1413,6 +1403,14 @@ const BUILDINGS = [
     labelLift: 34
   }
 ]
+
+/* 位置已经按 SPREAD 摊开了，面宽 / 进深要是原样不动，
+   楼会跟着一起胖一圈，等于白摊。这里统一收回来：
+   屏幕上每栋楼的体量不变，变的只是它们之间的空地。 */
+BUILDINGS.forEach((b) => {
+  b.w = SZ(b.w)
+  b.d = SZ(b.d)
+})
 
 /* 屋顶配件表：9 栋楼给 6 种不同的屋顶，缩略图里能靠屋顶认楼
    tiles  瓦楞缝线 / eave 檐口再出挑 3px / gutter 雨水槽 + 落水管
@@ -2972,8 +2970,47 @@ const TREES = [
   { x: 15.8, y: 13.4, s: 0.48 },
   { x: 5.4, y: 15.2, s: 0.42 },
   { x: 8.2, y: 18.6, s: 0.48 },
-  { x: 20.0, y: 15.0, s: 0.44 }
+  { x: 20.0, y: 15.0, s: 0.44 },
 
+  // ---- 镇外的野树：地面铺到画框外之后，取景框的下缘不能是一片空草地 ----
+  { x: 22.4, y: 20.4, s: 0.72 },
+  { x: 25.0, y: 16.8, s: 0.6 },
+  { x: 24.2, y: 23.2, s: 0.8 },
+  { x: 17.6, y: 25.6, s: 0.68 },
+  { x: 12.6, y: 27.4, s: 0.58 },
+  { x: 20.4, y: 26.2, s: 0.54 },
+  { x: 5.4, y: 22.6, s: 0.66 },
+  { x: 2.2, y: 19.2, s: 0.6 },
+  { x: 22.6, y: 6.2, s: 0.62 },
+  { x: 24.6, y: 10.6, s: 0.5 },
+
+  // ---- 北边防风林：店后那一整条带子原本是空的，一排树就能封住天际线 ----
+  { x: 9.0, y: -2.4, s: 0.62 },
+  { x: 11.6, y: -4.0, s: 0.7 },
+  { x: 14.6, y: -4.2, s: 0.66 },
+  { x: 17.2, y: -2.6, s: 0.6 },
+  { x: 15.9, y: -4.8, s: 0.5 },
+  { x: 12.8, y: -6.0, s: 0.44 },
+
+  // ---- 南边铁轨以远：跟草垛、稻草人搭在一起 ----
+  { x: 6.4, y: 25.0, s: 0.6 },
+  { x: 16.0, y: 28.4, s: 0.5 },
+  { x: 9.6, y: 28.8, s: 0.46 },
+
+  // ---- 东边尽头再补两棵，别让田直接撞上画框 ----
+  { x: 26.6, y: 6.6, s: 0.5 },
+  { x: 28.2, y: 10.2, s: 0.46 },
+
+  // ---- 画框四个边中点对应的那四块「角地」：西边、东边各补几棵，
+  //      这几个位置在别的分页里会被推近，所以只放树，不放需要看清的物件 ----
+  { x: -3.8, y: 9.6, s: 0.66 },
+  { x: -2.4, y: 13.4, s: 0.58 },
+  { x: -4.6, y: 12.2, s: 0.5 },
+  { x: 31.2, y: 11.0, s: 0.5 },
+  { x: 30.2, y: 15.4, s: 0.44 },
+  { x: 12.4, y: 30.2, s: 0.5 },
+  { x: 13.8, y: -6.0, s: 0.44 },
+  { x: 19.0, y: 25.6, s: 0.46 }
 ]
 
 const LAMPS = [
@@ -3023,8 +3060,8 @@ const BENCHES = [
     depth: b.x + b.y,
     bx, by,
     shadow: discShadow(b.x, b.y, 18, 7, 20),
-    seat: poly([ip(b.x - 0.34, b.y - 0.12, 8), ip(b.x + 0.34, b.y - 0.12, 8), ip(b.x + 0.34, b.y + 0.12, 8), ip(b.x - 0.34, b.y + 0.12, 8)]),
-    back: poly([ip(b.x - 0.34, b.y + 0.12, 8), ip(b.x + 0.34, b.y + 0.12, 8), ip(b.x + 0.34, b.y + 0.12, 18), ip(b.x - 0.34, b.y + 0.12, 18)]),
+    seat: poly([ip(b.x - SZ(0.34), b.y - SZ(0.12), 8), ip(b.x + SZ(0.34), b.y - SZ(0.12), 8), ip(b.x + SZ(0.34), b.y + SZ(0.12), 8), ip(b.x - SZ(0.34), b.y + SZ(0.12), 8)]),
+    back: poly([ip(b.x - SZ(0.34), b.y + SZ(0.12), 8), ip(b.x + SZ(0.34), b.y + SZ(0.12), 8), ip(b.x + SZ(0.34), b.y + SZ(0.12), 18), ip(b.x - SZ(0.34), b.y + SZ(0.12), 18)]),
     legs: `M${P([bx - 14, round1(by - 4)])}V${round1(by + 4)}M${P([bx + 10, round1(by - 8)])}V${round1(by)}`
   }
 })
@@ -3067,18 +3104,19 @@ const ROCKS = [
 const tufts = buildTuftClusters()
 ground.tufts = tufts
 
-// 喷泉：广场中心的地标
+// 喷泉：广场中心的地标（广场按 SPREAD 放大了，池子也按同一比例放大）
 const fountain = (() => {
   const [bx, by] = ip(PCX, PCY)
+  const K = SPREAD
   return {
     type: 'fountain',
     id: 'fountain',
     depth: PCX + PCY,
     bx, by,
-    shadow: discShadow(PCX, PCY, 40, 19, 34),
-    basinOuter: `M${P([bx - 44, by])}a44 22 0 1 0 88 0a44 22 0 1 0 -88 0Z`,
-    water: `M${P([bx - 33, by])}a33 16.5 0 1 0 66 0a33 16.5 0 1 0 -66 0Z`,
-    basinInner: `M${P([bx - 37, by])}a37 18.5 0 1 0 74 0a37 18.5 0 1 0 -74 0Z`,
+    shadow: discShadow(PCX, PCY, 40 * K, 19 * K, 34),
+    basinOuter: `M${P([bx - 44 * K, by])}a${44 * K} ${22 * K} 0 1 0 ${88 * K} 0a${44 * K} ${22 * K} 0 1 0 ${-88 * K} 0Z`,
+    water: `M${P([bx - 33 * K, by])}a${33 * K} ${16.5 * K} 0 1 0 ${66 * K} 0a${33 * K} ${16.5 * K} 0 1 0 ${-66 * K} 0Z`,
+    basinInner: `M${P([bx - 37 * K, by])}a${37 * K} ${18.5 * K} 0 1 0 ${74 * K} 0a${37 * K} ${18.5 * K} 0 1 0 ${-74 * K} 0Z`,
     column: poly([ip(PCX - 0.23, PCY - 0.23, 0), ip(PCX + 0.23, PCY - 0.23, 0), ip(PCX + 0.23, PCY - 0.23, 36), ip(PCX - 0.23, PCY - 0.23, 36)]),
     columnShade: poly([ip(PCX + 0.23, PCY - 0.23, 0), ip(PCX + 0.23, PCY + 0.23, 0), ip(PCX + 0.23, PCY + 0.23, 36), ip(PCX + 0.23, PCY - 0.23, 36)]),
     jetLeft: `M${P([bx - 4, by - 42])}q${-14} ${-10} ${-18} ${4}`,
@@ -3485,8 +3523,16 @@ function cottage (x0, y0, w, d, h, tone) {
   }
 }
 const cottages = [
-  cottage(1.2, 2.80, 2.0, 1.8, 42, { l: '#e2d3c4', r: '#f7ece0', t: '#efe2d3' }),
-  cottage(1.3, 5.90, 2.0, 1.8, 38, { l: '#dcd8ca', r: '#f4f2e6', t: '#e9e5d6' })
+  cottage(1.2, 2.80, SZ(2.0), SZ(1.8), 42, { l: '#e2d3c4', r: '#f7ece0', t: '#efe2d3' }),
+  cottage(1.3, 5.90, SZ(2.0), SZ(1.8), 38, { l: '#dcd8ca', r: '#f4f2e6', t: '#e9e5d6' }),
+  // 镇外的两户人家：把取景框下缘和东侧的空地填上，镇子才不是「一块绿板上摆九个盒子」
+  cottage(21.4, 12.4, SZ(1.9), SZ(1.7), 40, { l: '#e5d8c8', r: '#faf0e3', t: '#f0e4d4' }),
+  cottage(8.4, 22.6, SZ(1.8), SZ(1.6), 36, { l: '#ded6c6', r: '#f6f1e4', t: '#eae3d2' }),
+  // 东边再排两户：让「镇子还在往那边长」这件事看得见
+  cottage(24.0, 8.4, SZ(1.9), SZ(1.7), 38, { l: '#e0d5c6', r: '#f8efe2', t: '#eee2d2' }),
+  cottage(26.4, 11.8, SZ(1.8), SZ(1.6), 34, { l: '#e6dccb', r: '#fbf3e6', t: '#f1e6d6' }),
+  // 南边紧挨着自己那块旱田的农家：田、草垛、稻草人齐了，就差一间屋子
+  cottage(17.4, 26.6, SZ(1.8), SZ(1.6), 36, { l: '#e3d6c5', r: '#f9f1e4', t: '#efe3d3' })
 ]
 
 /** 集市：三个条纹棚摊位摆成 L 形（并排就又变成「一排盒子」） */
@@ -3525,13 +3571,18 @@ const market = (() => {
     parts.push(...boxParts(x1 - 0.32, frontY + 0.16, 0.22, 0.18, 11, 20, { l: '#a87a60', r: '#bd9278', t: '#c9a184' }))
   }
   // 集市自己的碎石场地：没有这块，三个棚子就像摆在三块草地上
+  // （位置照常摊开，边长跟着 SZ 收回来，场地在屏幕上的大小和原来一样）
+  const mx0 = 15.1
+  const my0 = 15.9
+  const mw = SZ(3.4)
+  const md = SZ(2.7)
   parts.unshift(
-    { d: poly([ip(15.1, 15.9, 0.2), ip(18.5, 15.9, 0.2), ip(18.5, 18.6, 0.2), ip(15.1, 18.6, 0.2)]), fill: '#dccbb4' },
-    { d: poly([ip(15.35, 16.1, 0.3), ip(18.25, 16.1, 0.3), ip(18.25, 18.35, 0.3), ip(15.35, 18.35, 0.3)]), fill: '#e8dac6' }
+    { d: poly([ip(mx0, my0, 0.2), ip(mx0 + mw, my0, 0.2), ip(mx0 + mw, my0 + md, 0.2), ip(mx0, my0 + md, 0.2)]), fill: '#dccbb4' },
+    { d: poly([ip(mx0 + 0.2, my0 + 0.2, 0.3), ip(mx0 + mw - 0.2, my0 + 0.2, 0.3), ip(mx0 + mw - 0.2, my0 + md - 0.2, 0.3), ip(mx0 + 0.2, my0 + md - 0.2, 0.3)]), fill: '#e8dac6' }
   )
-  stall(15.4, 16.20, 1.15, 1.0, '#c9556f', '#ffe6ec')
-  stall(16.85, 16.20, 1.15, 1.0, '#6f8f74', '#eef4e6')
-  stall(15.4, 17.35, 1.15, 1.0, '#c9a15c', '#fff2d8')
+  stall(15.4, 16.20, SZ(1.15), SZ(1.0), '#c9556f', '#ffe6ec')
+  stall(16.85, 16.20, SZ(1.15), SZ(1.0), '#6f8f74', '#eef4e6')
+  stall(15.4, 17.35, SZ(1.15), SZ(1.0), '#c9a15c', '#fff2d8')
   return { type: 'prop', id: 'market', depth: 18.0 + 18.35, parts }
 })()
 
@@ -3540,8 +3591,8 @@ const market = (() => {
 const shed = (() => {
   const x0 = 18.7
   const y0 = 16.3
-  const w = 1.5
-  const d = 1.2
+  const w = SZ(1.5)
+  const d = SZ(1.2)
   const h = 34
   const x1 = x0 + w
   const y1 = y0 + d
@@ -3569,8 +3620,8 @@ const shed = (() => {
 const garden = (() => {
   const x0 = 15.6
   const y0 = 18.7
-  const w = 2.0
-  const d = 1.5
+  const w = SZ(2.0)
+  const d = SZ(1.5)
   const x1 = x0 + w
   const y1 = y0 + d
   const parts = [
@@ -3605,19 +3656,206 @@ const garden = (() => {
   return { type: 'prop', id: 'garden', depth: x1 + y1, parts }
 })()
 
-/** 站前小广场：三圈浅色方砖，把「中央大街 → 车站」这一段接上 */
+/* =========================================================
+   镇外的田
+   —— 铁轨以南本来是纯粹的草地，铺满整屏之后那一片就显得空。
+      几块垄沟田 + 一条走到画框外的田埂路，前景立刻有了「还有人在这儿种地」的意思。
+      尺寸同样按 SZ 收：位置摊开、田块在屏幕上还是原来大小。
+   ========================================================= */
+function fieldAt (x0, y0, w, d, crop, soil) {
+  const W = SZ(w)
+  const D = SZ(d)
+  const parts = [
+    // 田埂：比田面宽出一圈土色
+    {
+      d: poly([
+        ip(x0 - 0.07, y0 - 0.07, 0.2), ip(x0 + W + 0.07, y0 - 0.07, 0.2),
+        ip(x0 + W + 0.07, y0 + D + 0.07, 0.2), ip(x0 - 0.07, y0 + D + 0.07, 0.2)
+      ]),
+      fill: soil
+    },
+    {
+      d: poly([ip(x0, y0, 0.3), ip(x0 + W, y0, 0.3), ip(x0 + W, y0 + D, 0.3), ip(x0, y0 + D, 0.3)]),
+      fill: crop
+    }
+  ]
+  // 垄：沿 x 方向的细条，深浅交替，才有「种过」的感觉
+  const rows = 4
+  for (let i = 0; i < rows; i++) {
+    const y = y0 + (D / rows) * i + D * 0.02
+    parts.push({
+      d: poly([
+        ip(x0 + W * 0.04, y, 0.4), ip(x0 + W * 0.96, y, 0.4),
+        ip(x0 + W * 0.96, y + (D / rows) * 0.58, 0.4), ip(x0 + W * 0.04, y + (D / rows) * 0.58, 0.4)
+      ]),
+      fill: i % 2 ? '#aec887' : '#bed494'
+    })
+  }
+  return { type: 'prop', id: `field-${x0}-${y0}`, depth: (x0 + W) + (y0 + D), parts }
+}
+
+const fields = [
+  // 坐标要按等距投影反推：屏幕右下角 = x 大、y 小，所以田都摆在镇子的东侧，
+  // 摆到 y 大的一侧（画面左下）会直接掉出取景框
+  fieldAt(25.6, 9.2, 3.2, 2.2, '#c7d79a', '#c9ae86'),
+  fieldAt(28.4, 13.4, 2.6, 2.0, '#d3c894', '#c2a67e'),
+  fieldAt(21.8, 18.8, 2.6, 1.8, '#c2d196', '#c9ae86'),
+  // 第二批：南边铁轨以远一块、北边店后一块 —— 这两个方向原本只有纯草
+  fieldAt(14.6, 25.8, 2.6, 1.8, '#cdd79b', '#c9ae86'),
+  fieldAt(11.4, -1.9, 2.6, 1.6, '#d2c88f', '#c2a67e'),
+  // 东边画框外还有一块：让「田一直种到看不见的地方」这件事成立
+  fieldAt(30.0, 11.6, 2.2, 1.6, '#cbd693', '#c9ae86')
+]
+
+/* =========================================================
+   水田 / 草垛 / 稻草人
+   —— 铺满整屏之后，剩下没填的是西边溪流外侧和南边铁轨以远。
+      这三样加起来不到 60 行，但「这里有人种地」是一眼就读得出来的，
+      比再撒十个装饰件管用。
+      尺寸同样不用 SZ：它们本来就没有「旧版大小」要保值，按格算更直观。
+   ========================================================= */
+
+/** 水田：蓄着水的田，水面反天光，秧苗按行插 */
+function paddyAt (x0, y0, w, d) {
+  const x1 = x0 + w
+  const y1 = y0 + d
+  const parts = [
+    // 田埂：比田面高一点点，水才不会跑出去
+    {
+      d: poly([
+        ip(x0 - 0.09, y0 - 0.09, 0.2), ip(x1 + 0.09, y0 - 0.09, 0.2),
+        ip(x1 + 0.09, y1 + 0.09, 0.2), ip(x0 - 0.09, y1 + 0.09, 0.2)
+      ]),
+      fill: '#c6b696'
+    },
+    // 水面：跟小溪同一支水，颜色直接取溪水的浅滩色，两处才看得出是一回事
+    { d: poly([ip(x0, y0, 0.3), ip(x1, y0, 0.3), ip(x1, y1, 0.3), ip(x0, y1, 0.3)]), fill: '#cfe8ee' },
+    // 内沿压深一道，水面才「陷」下去
+    {
+      d: `M${P(ip(x0, y0, 0.32))}L${P(ip(x1, y0, 0.32))}L${P(ip(x1, y1, 0.32))}L${P(ip(x0, y1, 0.32))}L${P(ip(x0, y0, 0.32))}`,
+      fill: 'none',
+      stroke: 'rgba(96,132,146,.26)',
+      sw: 2
+    }
+  ]
+  // 反光：两条斜白线，别铺满
+  ;[[0.2, 0.34], [0.56, 0.7]].forEach(([a, b]) => {
+    parts.push({
+      d: `M${P(ip(x0 + w * 0.12, y0 + d * a, 0.34))}L${P(ip(x1 - w * 0.12, y0 + d * b, 0.34))}`,
+      fill: 'none',
+      stroke: 'rgba(255,255,255,.6)',
+      sw: 2.2
+    })
+  })
+  // 秧苗：行距大、株距小，隔行错开半株
+  const rows = 5
+  for (let i = 0; i < rows; i++) {
+    const gy = y0 + d * (0.12 + i * 0.18)
+    for (let j = 0; j < 7; j++) {
+      const gx = x0 + w * (0.08 + j * 0.13) + (i % 2 ? 0.05 : 0)
+      parts.push({ d: ellipsePath(...ip(gx, gy, 0.4), 3.0, 1.8), fill: i % 2 ? '#a6c287' : '#b7cf98' })
+    }
+  }
+  return { type: 'prop', id: `paddy-${x0}-${y0}`, depth: x1 + y1, parts }
+}
+
+/** 干草垛：圆锥形，底下一圈草色影子 —— 田边最省笔墨的「有收成」记号 */
+function haystack (x0, y0, r, h) {
+  const [cx, cy] = ip(x0, y0, 0)
+  const rx = r * 46.7
+  const ry = r * 23.3
+  const A = ip(x0, y0, h)
+  return {
+    type: 'prop',
+    id: `hay-${x0}-${y0}`,
+    depth: x0 + y0 + r,
+    parts: [
+      { d: ellipsePath(cx, cy + ry * 0.2, rx * 1.1, ry * 0.9), fill: 'rgba(107,75,105,.13)' },
+      // 底部裸土
+      { d: ellipsePath(cx, cy, rx, ry), fill: '#cdbc93' },
+      // 锥体：两边直、底沿一段椭圆弧
+      {
+        d: `M${P([cx - rx, cy])}L${P(A)}L${P([cx + rx, cy])}` +
+           `Q${P([cx + rx * 0.72, cy + ry])} ${P([cx, cy + ry])}` +
+           `Q${P([cx - rx * 0.72, cy + ry])} ${P([cx - rx, cy])}Z`,
+        fill: '#e6d4a4'
+      },
+      // 受光面：左半边提亮，右半边不画 —— 光从左上来
+      {
+        d: `M${P([cx - rx, cy])}L${P(A)}L${P([cx - rx * 0.16, cy + ry * 0.98])}` +
+           `Q${P([cx - rx * 0.7, cy + ry])} ${P([cx - rx, cy])}Z`,
+        fill: '#f0e1b6'
+      },
+      // 草绳：一道横箍，圆锥才像扎出来的
+      {
+        d: `M${P([cx - rx * 0.62, cy - h * 0.42 + ry * 0.28])}Q${P([cx, cy - h * 0.42 + ry * 0.46])} ${P([cx + rx * 0.62, cy - h * 0.42 + ry * 0.28])}`,
+        fill: 'none',
+        stroke: '#c9ac7c',
+        sw: 1.6
+      }
+    ]
+  }
+}
+
+/** 稻草人：一根杆、一副十字手、一件旧衣、一顶草帽 */
+function scarecrow (x0, y0) {
+  const p = (xx, yy, z) => P(ip(xx, yy, z))
+  return {
+    type: 'prop',
+    id: `scarecrow-${x0}-${y0}`,
+    depth: x0 + y0 + 0.2,
+    parts: [
+      { d: ellipsePath(...ip(x0 + 0.05, y0 + 0.05, 0), 13, 6), fill: 'rgba(107,75,105,.14)' },
+      // 立柱 + 横杆
+      { d: `M${p(x0, y0, 0)}L${p(x0, y0, 46)}`, fill: 'none', stroke: '#a5885f', sw: 3.6 },
+      { d: `M${p(x0 - 0.4, y0, 33)}L${p(x0 + 0.4, y0, 33)}`, fill: 'none', stroke: '#a5885f', sw: 3 },
+      // 手：两头散开的稻草
+      {
+        d: `M${p(x0 - 0.4, y0, 33)}l-5 -6M${p(x0 - 0.4, y0, 33)}l-6 3` +
+           `M${p(x0 + 0.4, y0, 33)}l5 -6M${p(x0 + 0.4, y0, 33)}l6 3`,
+        fill: 'none',
+        stroke: '#cbb377',
+        sw: 2.2
+      },
+      // 旧褂子
+      { d: poly([ip(x0 - 0.24, y0, 17), ip(x0 + 0.24, y0, 17), ip(x0 + 0.28, y0, 35), ip(x0 - 0.28, y0, 35)]), fill: '#b9856e' },
+      { d: poly([ip(x0, y0, 17), ip(x0 + 0.24, y0, 17), ip(x0 + 0.28, y0, 35), ip(x0, y0, 35)]), fill: '#a6735f' },
+      // 头 + 草帽
+      { d: ellipsePath(...ip(x0, y0, 43), 7.5, 7.5), fill: '#e9d8b7' },
+      { d: poly([ip(x0 - 0.34, y0, 47), ip(x0 + 0.34, y0, 47), ip(x0, y0, 57)]), fill: '#dcc48f' },
+      { d: poly([ip(x0 - 0.34, y0, 46), ip(x0 + 0.34, y0, 46), ip(x0 + 0.34, y0, 49), ip(x0 - 0.34, y0, 49)]), fill: '#cbb079' }
+    ]
+  }
+}
+
+const paddies = [
+  // 溪流外侧的两块水田：抽水近，田埂顺着等高线一块比一块低
+  paddyAt(0.3, 16.4, 2.6, 1.9),
+  paddyAt(0.1, 19.2, 2.2, 1.7)
+]
+
+const haystacks = [
+  haystack(19.6, 24.2, 0.46, 30),
+  haystack(18.9, 25.5, 0.33, 22)
+]
+const scarecrows = [scarecrow(11.2, 26.4)]
+
+/** 站前小广场：三圈浅色方砖，把「中央大街 → 车站」这一段接上
+    —— 三圈都是围同一个中心收的，位置摊开之后中心跟着走，半宽按 SZ 收回来 */
 const stationPaving = (() => {
+  const cx = 12.4
+  const cy = 17.275
   const rings = [
-    { x0: 10.0, y0: 16.5, x1: 14.8, y1: 18.05, fill: '#efe2d4' },
-    { x0: 10.3, y0: 16.72, x1: 14.5, y1: 17.9, fill: '#e3d2c3' },
-    { x0: 10.6, y0: 16.92, x1: 14.2, y1: 17.74, fill: '#f3e7da' }
+    { hw: SZ(2.4), hd: SZ(0.775), fill: '#efe2d4' },
+    { hw: SZ(2.1), hd: SZ(0.59), fill: '#e3d2c3' },
+    { hw: SZ(1.8), hd: SZ(0.41), fill: '#f3e7da' }
   ]
   return {
     type: 'prop',
     id: 'station-paving',
-    depth: 14.8 + 18.05,
+    depth: (cx + rings[0].hw) + (cy + rings[0].hd),
     parts: rings.map((r) => ({
-      d: poly([ip(r.x0, r.y0, 0.2), ip(r.x1, r.y0, 0.2), ip(r.x1, r.y1, 0.2), ip(r.x0, r.y1, 0.2)]),
+      d: poly([ip(cx - r.hw, cy - r.hd, 0.2), ip(cx + r.hw, cy - r.hd, 0.2), ip(cx + r.hw, cy + r.hd, 0.2), ip(cx - r.hw, cy + r.hd, 0.2)]),
       fill: r.fill
     }))
   }
@@ -3625,8 +3863,8 @@ const stationPaving = (() => {
 
 /** 主街南侧的贴地带：两段矮石墙 —— 高度压在 10，绝不挡街 */
 const streetWalls = [
-  { x0: 15.05, y0: 9.95, w: 1.75, d: 0.26 },
-  { x0: 18.25, y0: 9.95, w: 1.15, d: 0.26 }
+  { x0: 15.05, y0: 9.95, w: SZ(1.75), d: SZ(0.26) },
+  { x0: 18.25, y0: 9.95, w: SZ(1.15), d: SZ(0.26) }
 ].map((r, i) => ({
   type: 'prop',
   id: `lowwall${i}`,
@@ -3677,6 +3915,10 @@ const scene = computed(() => [
   market,
   shed,
   garden,
+  ...fields,
+  ...paddies,
+  ...haystacks,
+  ...scarecrows,
   stationPaving,
   ...streetWalls,
   mailbox,
@@ -3696,7 +3938,23 @@ const stageH = ref(0)
    —— 切页只是换 viewBox（推近镜头），房子并没有搬家，
       所以名牌、点击热区会跟着一起走；换框的瞬间用淡出遮掉跳变
    ========================================================= */
-const FULL_BOX = { x: VBX, y: VBY, w: VBW, h: VBH }
+const FULL_BASE = { x: VBX, y: VBY, w: VBW, h: VBH }
+
+/* 取景框按画布的实际长宽比补齐：补齐之后 viewBox 和容器同比例，
+   既不会被裁掉，也不会在左右露出两条没有地面的缝 —— 地面是真的铺到画框外了。 */
+function fitAspect (box, ar) {
+  const { x, y, w, h } = box
+  if (w / h < ar) {
+    const nw = h * ar
+    return { x: x - (nw - w) / 2, y, w: nw, h }
+  }
+  const nh = w / ar
+  return { x, y: y - (nh - h) / 2, w, h: nh }
+}
+const stageAR = computed(() => (
+  (stageW.value && stageH.value) ? stageW.value / stageH.value : FULL_BASE.w / FULL_BASE.h
+))
+const fullBox = computed(() => fitAspect(FULL_BASE, stageAR.value))
 
 /** 把一组建筑框成取景框（含名牌上方的留白），再按 1.72 补齐比例 */
 function frameOf (keys, pad = 82) {
@@ -3738,15 +3996,26 @@ function frameOf (keys, pad = 82) {
 }
 
 const PAGE_DEFS = [
-  { key: 'all', label: '全景', en: 'OVERVIEW', keys: null, box: FULL_BOX },
+  { key: 'all', label: '全景', en: 'OVERVIEW', keys: null, box: null },
   { key: 'honmachi', label: '本町', en: 'TOWN CENTER', keys: ['home', 'gym', 'gamehome', 'park'], box: null },
   { key: 'street', label: '商店街', en: 'SHOPPING STREET', keys: ['cafe', 'store', 'sweet', 'flower'], box: null },
   { key: 'school', label: '学校·车站', en: 'SCHOOL & STATION', keys: ['school', 'station'], box: null }
-].map((p) => ({ ...p, box: p.box || frameOf(p.keys) }))
+].map((p) => ({ ...p, box: p.keys ? frameOf(p.keys) : null }))
+
+/** 全景页的框是活的（跟着容器比例变），其它页是算好的定值 ——
+    但每个街区页也要过一遍 fitAspect，不然切页时左右会露出两条天空条 */
+function boxOf (i) {
+  const b = PAGE_DEFS[i].box
+  return b ? fitAspect(b, stageAR.value) : { ...fullBox.value }
+}
 
 const page = ref(0)
 const flipping = ref(false)
-const vb = ref({ ...FULL_BOX })
+const vb = ref({ ...FULL_BASE })
+// 容器尺寸变了（缩放窗口 / 换屏），取景框跟着重算，别让地面露出边
+watch(stageAR, () => {
+  vb.value = boxOf(page.value)
+})
 const vbStr = computed(() => `${round1(vb.value.x)} ${round1(vb.value.y)} ${round1(vb.value.w)} ${round1(vb.value.h)}`)
 const pageKeys = computed(() => PAGE_DEFS[page.value].keys)
 
@@ -3761,7 +4030,7 @@ function goPage (i) {
   clearTimeout(flipTimer2)
   flipTimer = setTimeout(() => {
     page.value = next
-    vb.value = { ...PAGE_DEFS[next].box }
+    vb.value = boxOf(next)
     flipTimer2 = setTimeout(() => { flipping.value = false }, 40)
   }, 170)
 }
@@ -3769,6 +4038,7 @@ function nextPage () { goPage(page.value + 1) }
 function prevPage () { goPage(page.value - 1) }
 
 const spots = computed(() => {
+  // 画框已按容器比例补齐（meet 与 fill 等价），换算用 min 即可
   const scale = Math.min(stageW.value / vb.value.w, stageH.value / vb.value.h) || 0
   const dx = (stageW.value - vb.value.w * scale) / 2 - vb.value.x * scale
   const dy = (stageH.value - vb.value.h * scale) / 2 - vb.value.y * scale
@@ -4078,6 +4348,8 @@ onMounted(() => {
   reduceMotion.value = !motionEnabled()
 
   syncStage()
+  // 首帧就按容器的真实比例定框，不然会先闪一下默认比例的取景
+  vb.value = boxOf(0)
   stageObserver = new ResizeObserver(syncStage)
   if (stageEl.value) stageObserver.observe(stageEl.value)
 
@@ -4185,19 +4457,6 @@ onBeforeUnmount(() => {
   height: 100%;
 }
 
-/* ---------- 云的缓慢横移 ---------- */
-.cloud {
-  transform-box: fill-box;
-  transform-origin: center;
-}
-.cloud--a { animation: cloud-drift 38s ease-in-out infinite; }
-.cloud--b { animation: cloud-drift 46s ease-in-out infinite reverse; }
-.cloud--c { animation: cloud-drift 32s ease-in-out infinite; }
-@keyframes cloud-drift {
-  0%, 100% { transform: translateX(-14px); }
-  50% { transform: translateX(26px); }
-}
-
 /* ---------- 建筑交互 ---------- */
 .venue {
   cursor: pointer;
@@ -4266,13 +4525,6 @@ onBeforeUnmount(() => {
 @keyframes walker-bob {
   0%, 100% { transform: translateY(0); }
   50% { transform: translateY(-2.5px); }
-}
-.waterfall {
-  animation: fall-breathe 4.5s ease-in-out infinite;
-}
-@keyframes fall-breathe {
-  0%, 100% { opacity: 0.86; }
-  50% { opacity: 1; }
 }
 .fountain__jet {
   animation: jet-breathe 3.6s ease-in-out infinite;
@@ -4693,11 +4945,9 @@ onBeforeUnmount(() => {
 }
 
 /* 动效关闭态由 <html class="no-motion"> 驱动，见 composables/useMotion.js */
-html.no-motion .cloud,
 html.no-motion .walker,
 html.no-motion .walker__ring,
 html.no-motion .fountain__jet,
-html.no-motion .waterfall,
 html.no-motion .water__shimmer,
 html.no-motion .town__click-hint span { animation: none; }
 html.no-motion .town__stage { transition: none; transform: none !important; }
