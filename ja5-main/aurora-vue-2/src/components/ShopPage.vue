@@ -33,12 +33,19 @@
               <i>{{ it.note }}</i>
             </span>
             <span class="item__price">{{ it.price }}<em>币</em></span>
-            <button type="button" class="item__btn" @click="order(it)">来一份</button>
+            <button
+              type="button"
+              class="item__btn"
+              :disabled="!orderStatus.ok"
+              @click="order(it)"
+            >{{ orderStatus.ok ? '来一份' : '今日已满' }}</button>
           </li>
         </ul>
 
         <p class="menu__note">
-          小镇上买东西大多记账，月底一起算 —— 所以这里按下去不会扣金币。
+          {{ orderStatus.ok
+            ? `今天还能点 ${orderStatus.left} 次 —— 老板说坐下来三次就够久了。`
+            : '今天的点单已经记满三笔，明天再来。' }}
         </p>
       </section>
 
@@ -73,18 +80,28 @@
           <blockquote class="quote">
             <p>{{ line }}</p>
           </blockquote>
-          <button type="button" class="card__btn" @click="talk">再听一句</button>
+          <button
+            type="button"
+            class="card__btn"
+            :disabled="!talkStatus.ok"
+            @click="talk"
+          >{{ talkStatus.ok ? `再听一句（还能聊 ${talkStatus.left} 次）` : '今天聊够了' }}</button>
           <p class="card__foot">已经在这里坐过 <b>{{ visits }}</b> 次</p>
         </section>
       </aside>
     </div>
+
+    <!-- 花店：一天三单，顾客给偏好、你来配花（其余两店没有这块） -->
+    <FlowerOrder v-if="shop.key === 'flower'" :user="user" />
   </TownShell>
 </template>
 
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
-import { gain, gainMany, nudgeMood } from '../composables/useStats'
+import { actionStatus, actionHint, runAction } from '../composables/useActions'
+import { toast } from '../composables/useToast'
 import TownShell from './TownShell.vue'
+import FlowerOrder from './FlowerOrder.vue'
 
 const props = defineProps({
   user: { type: Object, default: null },
@@ -176,29 +193,48 @@ const KEY_VISIT = computed(() => `aurora_shop_${shop.value.key}_visits`)
 
 function pad (n) { return String(n).padStart(2, '0') }
 
+/* ---------- 每日次数（统一走 useActions，不再各写一套） ---------- */
+const uid = computed(() => (props.user && props.user.id) || null)
+
+const orderStatus = computed(() => actionStatus(`${shop.value.key}.order`, uid.value))
+const talkStatus = computed(() => actionStatus(`${shop.value.key}.talk`, uid.value))
+
+/**
+ * 点单：先过闸门，成功了才生成小票并记一笔。
+ * 以前这里是无条件 gain('charm', 2)，连点几十次能把魅力刷到 99。
+ */
 function order (it) {
-  // 花店是「看花」，咖啡甜品是「待客」——给的属性也不一样
-  if (shop.value.key === 'flower') {
-    gainMany({ mystic: 1, charm: 1 })
-    nudgeMood(6)
-  } else {
-    gain('charm', 2)
-    nudgeMood(shop.value.key === 'sweet' ? 10 : 8)
+  const res = runAction(`${shop.value.key}.order`, uid.value, () => {
+    const d = new Date()
+    picked.value = it
+    slipNo.value = `No.${String(Math.floor(Math.random() * 9000) + 1000)}`
+    slipDate.value = `${d.getFullYear()}.${pad(d.getMonth() + 1)}.${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`
+    return true
+  })
+
+  if (!res.ok) {
+    toast.info(actionHint(`${shop.value.key}.order`, uid.value) || '现在点不了，稍后再试')
+    return
   }
-  const d = new Date()
-  picked.value = it
-  slipNo.value = `No.${String(Math.floor(Math.random() * 9000) + 1000)}`
-  slipDate.value = `${d.getFullYear()}.${pad(d.getMonth() + 1)}.${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`
+  if (res.status && res.status.left === 0) {
+    // 花店不是「一杯」，所以这里用不挑店的写法
+    toast.success('今天最后一次了，明天再来')
+  }
 }
 
+/** 闲聊：同样有每日次数，聊完就没得聊了 */
 function talk () {
-  const list = shop.value.lines
-  const others = list.filter((l) => l !== line.value)
-  line.value = others[Math.floor(Math.random() * others.length)] || list[0]
-  visits.value += 1
-  gain('charm', 1)
-  nudgeMood(3)
-  try { localStorage.setItem(KEY_VISIT.value, String(visits.value)) } catch (e) { /* 存不下就算了 */ }
+  const res = runAction(`${shop.value.key}.talk`, uid.value, () => {
+    const list = shop.value.lines
+    const others = list.filter((l) => l !== line.value)
+    line.value = others[Math.floor(Math.random() * others.length)] || list[0]
+    visits.value += 1
+    try { localStorage.setItem(KEY_VISIT.value, String(visits.value)) } catch (e) { /* 存不下就算了 */ }
+  })
+
+  if (!res.ok) {
+    toast.info(actionHint(`${shop.value.key}.talk`, uid.value) || '老板正忙着，等会儿再聊')
+  }
 }
 
 function loadLocal () {
@@ -310,7 +346,19 @@ onMounted(() => {
   cursor: pointer;
   transition: background .25s, border-color .25s, transform .25s var(--ease);
 }
-.item__btn:hover { background: #fff; border-color: rgba(196, 130, 156, .7); transform: translateY(-1px); }
+.item__btn:hover:not(:disabled) { background: #fff; border-color: rgba(196, 130, 156, .7); transform: translateY(-1px); }
+.item__btn:focus-visible {
+  outline: 2px solid var(--sakura-500, #f9749f);
+  outline-offset: 2px;
+}
+/* 今日次数用完：保留形状但压掉对比，让人一眼看出「不是坏了，是今天满了」 */
+.item__btn:disabled {
+  cursor: default;
+  color: var(--faint);
+  border-color: var(--line-soft, rgba(150, 110, 132, .2));
+  background: rgba(248, 243, 246, .8);
+  transform: none;
+}
 
 .menu__note {
   margin: 16px 0 0;
@@ -419,7 +467,17 @@ onMounted(() => {
   box-shadow: 0 16px 30px -18px rgba(232, 84, 127, .85);
   transition: transform .28s var(--ease);
 }
-.card__btn:hover { transform: translateY(-2px); }
+.card__btn:hover:not(:disabled) { transform: translateY(-2px); }
+.card__btn:focus-visible {
+  outline: 2px solid var(--sakura-500, #f9749f);
+  outline-offset: 3px;
+}
+.card__btn:disabled {
+  cursor: default;
+  background: linear-gradient(115deg, #e9dde3, #ded1d9);
+  color: rgba(255, 255, 255, .85);
+  box-shadow: none;
+}
 .card__foot {
   margin: 12px 0 0;
   font-size: 11px;

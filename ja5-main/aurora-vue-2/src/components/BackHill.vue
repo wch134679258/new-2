@@ -489,8 +489,8 @@ function approach () {
   walkTimer = setTimeout(() => {
     walking.value = false
     arrived.value = true
-    // 一口气爬到千年樱下：体力 + 神秘。半小时一次，别站在原地反复上山
-    gainOnce('backhill', 30 * 60 * 1000, { vigor: 1, mystic: 1 })
+    // 一口气爬到千年樱下：体力 + 神秘。冷却与数值都从 ACTIONS 取（半小时一次）
+    gainOnce('backhill')
     promptTimer = setTimeout(() => { promptOpen.value = true }, 260)
   }, 1700)
 }

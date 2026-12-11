@@ -5,29 +5,47 @@
 //  就只是摆设。这张表就是唯一口径：UI（属性面板的「成长来源」）
 //  和实际发属性的地方都从这里读，改一处不会两边打架。
 //
-//  已经挂在服务端行为上的（打工 / 训练 / 买书 / 睡觉 / 长椅 / 取票）
-//  在 useEconomy.js 里 gain；没服务端行为的（后山 / 钟楼）走 gainOnce，
-//  带一个冷却，防止站着连点把属性刷满。
+//  ⚠ 数值不在这里写死：gains 从 useActions 的 ACTIONS 里取。
+//    以前两处各写一份（面板写「智力 +2」，页面实际发 +2），
+//    改了一边就会分叉；现在只有 ACTIONS 一份，这里只负责
+//    「这个地点叫什么、主属性是哪项、对应哪个 actionId」。
+//
+//  执行分两种：
+//    · 有每日次数/冷却的（学校、商店街、车站、后山、钟楼）走 useActions.runAction
+//    · 服务端结算的（打工、训练、睡觉、买书、长椅）由 useEconomy 在 sync 之后发，
+//      ACTIONS 里标了 server: true，这里只借用它的数值做展示
 // ============================================================
 
+import { rewardOf, actionsOfPlace } from './useActions'
 import { gainMany } from './useStats'
 
-/** 地点表：label 显示名，act 触发动作，gains 给什么 */
-export const PLACES = [
-  { key: 'home', label: '书店', act: '买书', gains: [{ key: 'wits', n: 1 }] },
-  { key: 'school', label: '学校', act: '上课 / 读书角', gains: [{ key: 'wits', n: 2 }, { key: 'vigor', n: 1 }] },
-  { key: 'store', label: '便利店', act: '打一班工', gains: [{ key: 'agility', n: 1 }, { key: 'vigor', n: 1 }] },
-  { key: 'gym', label: '健身房', act: '训练', gains: [{ key: 'strength', n: 2 }, { key: 'vigor', n: 1 }] },
-  { key: 'gamehome', label: '家', act: '睡觉 / 小游戏', gains: [{ key: 'vigor', n: 3 }] },
-  { key: 'cafe', label: '咖啡馆', act: '点单 / 闲聊', gains: [{ key: 'charm', n: 2 }] },
-  { key: 'sweet', label: '甜品屋', act: '点单', gains: [{ key: 'charm', n: 2 }] },
-  { key: 'flower', label: '花店', act: '买花', gains: [{ key: 'mystic', n: 1 }, { key: 'charm', n: 1 }] },
-  { key: 'park', label: '公园', act: '长椅歇脚', gains: [{ key: 'charm', n: 1 }, { key: 'luck', n: 1 }] },
-  { key: 'station', label: '车站', act: '取一张车票', gains: [{ key: 'agility', n: 1 }, { key: 'luck', n: 1 }] },
-  { key: 'backhill', label: '后山', act: '走到千年樱', gains: [{ key: 'vigor', n: 1 }, { key: 'mystic', n: 1 }] },
-  { key: 'clock', label: '钟楼', act: '敲一次钟', gains: [{ key: 'mystic', n: 1 }, { key: 'luck', n: 1 }] },
+/** 地点表：label 显示名，act 触发动作，actionId 对应 ACTIONS */
+const PLACE_META = [
+  { key: 'home', label: '书店', act: '买书', actionId: 'book.buy' },
+  { key: 'school', label: '学校', act: '上课 / 读书角', actionId: 'school.attend' },
+  { key: 'store', label: '便利店', act: '打一班工', actionId: 'store.work' },
+  { key: 'gym', label: '健身房', act: '训练', actionId: 'gym.train' },
+  { key: 'gamehome', label: '家', act: '睡觉 / 小游戏', actionId: 'gamehome.sleep' },
+  { key: 'cafe', label: '咖啡馆', act: '点单 / 闲聊', actionId: 'cafe.order' },
+  { key: 'sweet', label: '甜品屋', act: '点单', actionId: 'sweet.order' },
+  { key: 'flower', label: '花店', act: '买花', actionId: 'flower.order' },
+  { key: 'park', label: '公园', act: '长椅歇脚', actionId: 'park.bench' },
+  { key: 'station', label: '车站', act: '取一张车票', actionId: 'station.ticket' },
+  { key: 'backhill', label: '后山', act: '走到千年樱', actionId: 'backhill.walk' },
+  { key: 'clock', label: '钟楼', act: '敲一次钟', actionId: 'clock.ring' },
+  // 异境是回合制副本，奖励由 Dungeon 内部结算，不参与日常行动闸门
   { key: 'realm', label: '樱之异境', act: '宝箱 / 事件', gains: [{ key: 'mystic', n: 2 }] }
 ]
+
+/** { wits: 2, vigor: 1 } → [{ key: 'wits', n: 2 }, { key: 'vigor', n: 1 }] */
+function toGainList (map) {
+  return Object.entries(map || {}).map(([key, n]) => ({ key, n }))
+}
+
+export const PLACES = PLACE_META.map((p) => ({
+  ...p,
+  gains: p.gains || toGainList(rewardOf(p.actionId))
+}))
 
 /** 每个地点「主属性」——面板里一格只显示一项，免得挤 */
 export const PLACE_PRIMARY = {
@@ -46,7 +64,14 @@ export const PLACE_PRIMARY = {
   realm: 'mystic'
 }
 
-/* ---------------- 带冷却的发放 ---------------- */
+/** 某个地点今天还能做几次（属性面板 / 页面提示共用） */
+export function placeActions (placeKey) {
+  return actionsOfPlace(placeKey)
+}
+
+/* ---------------- 带冷却的发放（后山 / 钟楼） ---------------- */
+// 这两个是「走过去顺手摸一下」的动作，没有次数上限，只有冷却。
+// 保留原来的 stamp 机制，只是奖励数值改为从 ACTIONS 取。
 const STAMP_KEY = 'sakura_place_gain_v1'
 
 function stamps () {
@@ -78,11 +103,20 @@ export function cooldownLeft (key, gapMs) {
 
 /**
  * 同一地点按冷却发属性。
- * @returns {boolean} 这次到底发没发（可以拿来做提示）
+ * 冷却时长和奖励数值都可以不传 —— 不传就从 ACTIONS 里取该地点的第一条，
+ * 这样「面板上写的」和「实际发的」永远是同一份数字。
+ *
+ * @param {string} key    地点 key（backhill / clock）
+ * @param {number} [gapMs] 冷却毫秒；省略则用 ACTIONS 里的 cooldown
+ * @param {object} [map]   要发的属性；省略则用 ACTIONS 里的 reward
+ * @returns {boolean}      这次到底发没发（可以拿来做提示）
  */
 export function gainOnce (key, gapMs, map) {
-  if (cooldownLeft(key, gapMs) > 0) return false
+  const acts = actionsOfPlace(key)
+  const a = acts[0] || null
+  const gap = gapMs == null ? (a ? a.cooldown || 0 : 0) : gapMs
+  if (gap > 0 && cooldownLeft(key, gap) > 0) return false
   writeStamp(key, Date.now())
-  gainMany(map)
+  gainMany(map || (a ? rewardOf(a.id) : {}))
   return true
 }

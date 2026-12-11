@@ -56,6 +56,18 @@
         <div class="hud__extra">
           <slot name="hud" />
           <button
+            class="hud__book hud__book--today"
+            type="button"
+            :title="`今日可做 ${goalsDone}/3`"
+            :aria-expanded="todayOpen"
+            @click="todayOpen = !todayOpen"
+          >
+            <span class="hud__today-dots" aria-hidden="true">
+              <i v-for="g in goals" :key="g.key" :class="{ on: g.done }"></i>
+            </span>
+            今日 {{ goalsDone }}/3
+          </button>
+          <button
             class="hud__book hud__book--stats"
             type="button"
             title="查看角色属性"
@@ -73,6 +85,18 @@
             title="查看金币流水"
             @click="openLedger"
           >账本</button>
+        </div>
+
+        <!-- 今日可做：三个短目标，状态直接读行为层的数据，不另存一份 -->
+        <div v-if="todayOpen" class="today" role="dialog" aria-label="今日可做">
+          <p class="today__title">今天做这三件就够</p>
+          <ul class="today__list">
+            <li v-for="g in goals" :key="g.key" :class="{ done: g.done }">
+              <span class="today__mark" aria-hidden="true">{{ g.done ? '✓' : '○' }}</span>
+              <span class="today__text">{{ g.label }}</span>
+            </li>
+          </ul>
+          <p class="today__foot">做完也不用赶，明天会重新开始。</p>
         </div>
       </section>
 
@@ -230,8 +254,10 @@ import {
 } from '../composables/useStats'
 import { fetchLogs } from '../api/economy'
 import { PLACES, PLACE_PRIMARY } from '../composables/usePlaces'
+import { hasAnyActionToday } from '../composables/useActions'
+import { hasOrderToday, memorialSeen } from '../composables/useFlowerOrders'
 
-defineProps({
+const props = defineProps({
   user: { type: Object, default: null },
   active: { type: String, default: 'town' },
   tag: { type: String, default: 'TOWN' },
@@ -260,6 +286,17 @@ const statsOpen = ref(false)
 const ledgerOpen = ref(false)
 const ledgerLoading = ref(false)
 const logs = ref([])
+
+/* ---------- 今日可做：三个目标，全部读行为层的真实状态 ---------- */
+const todayOpen = ref(false)
+const uid = computed(() => (props.user && props.user.id) || null)
+
+const goals = computed(() => [
+  { key: 'action', label: '在镇上做一件事（上课 / 点单 / 取票…）', done: hasAnyActionToday(uid.value) },
+  { key: 'order', label: '去花店配一束花', done: hasOrderToday.value },
+  { key: 'memorial', label: '回家看看书桌上那束', done: memorialSeen.value }
+])
+const goalsDone = computed(() => goals.value.filter((g) => g.done).length)
 
 const REASON = {
   store: '便利店工资',
@@ -396,6 +433,56 @@ onMounted(() => {
 .hud__stat-dots { display: inline-flex; gap: 2px; margin-right: 6px; vertical-align: -1px; }
 .hud__stat-dots i { width: 4px; height: 4px; border-radius: 50%; display: block; }
 .hud__book--stats { display: inline-flex; align-items: center; }
+
+/* 「今日可做」：三个小圆点，做满变樱粉 */
+.hud__book--today { display: inline-flex; align-items: center; }
+.hud__today-dots { display: inline-flex; gap: 3px; margin-right: 7px; vertical-align: -1px; }
+.hud__today-dots i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  display: block;
+  background: rgba(150, 110, 132, .22);
+  transition: background .3s var(--ease);
+}
+.hud__today-dots i.on { background: var(--sakura-500, #f9749f); }
+
+.today {
+  flex: 1 1 100%;
+  margin-top: 2px;
+  padding: 13px 16px 12px;
+  border-radius: 14px;
+  background: rgba(255, 250, 252, .96);
+  border: 1px dashed var(--line, rgba(150, 110, 132, .24));
+  animation: today-in .22s var(--ease) both;
+}
+.today__title {
+  margin: 0 0 9px;
+  font-size: 10px;
+  letter-spacing: .18em;
+  color: var(--sakura-600, #e8557f);
+}
+.today__list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.today__list li {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--ink-soft, #6a4a5c);
+}
+.today__list li.done { color: var(--faint, #a99aa2); }
+.today__list li.done .today__text { text-decoration: line-through; text-decoration-color: rgba(150, 110, 132, .35); }
+.today__mark { font-size: 11px; color: var(--sakura-500, #f9749f); }
+.today__list li.done .today__mark { color: #4f9d7d; }
+.today__foot { margin: 10px 0 0; font-size: 10.5px; color: var(--faint, #a99aa2); }
+
+@keyframes today-in {
+  from { opacity: 0; transform: translateY(-3px); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .today { animation: none; }
+}
 
 /* ---------- 属性面板 ---------- */
 .stpanel {

@@ -48,7 +48,9 @@
             </ul>
 
             <p class="board__note">
-              {{ doneCount === lessons.length ? '今天的课都上完了，去图书角坐一会儿吧。' : '点「上课」把今天记到点名册上 —— 只是记一笔，不扣体力。' }}
+              {{ doneCount === lessons.length
+                ? '今天的课都上完了，去图书角坐一会儿吧 —— 明天黑板会重新写一遍。'
+                : '点「上课」把今天记到点名册上 —— 只是记一笔，不扣体力；一天四节，过了零点重新开始。' }}
             </p>
           </div>
           <!-- 粉笔槽 -->
@@ -70,8 +72,8 @@
             <p>{{ quote }}</p>
           </blockquote>
 
-          <button type="button" class="card__btn" :disabled="reading" @click="read">
-            {{ reading ? '正在翻页…' : '读一会儿' }}
+          <button type="button" class="card__btn" :disabled="reading || !readStatus.ok" @click="read">
+            {{ reading ? '正在翻页…' : readStatus.ok ? `读一会儿（今天还能读 ${readStatus.left} 次）` : '今天读够了' }}
           </button>
 
           <p class="card__foot">已在这里坐过 <b>{{ sits }}</b> 次</p>
@@ -93,10 +95,11 @@
 
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { gain, gainMany, nudgeMood } from '../composables/useStats'
+import { actionStatus, actionHint, runAction } from '../composables/useActions'
+import { toast } from '../composables/useToast'
 import TownShell from './TownShell.vue'
 
-defineProps({
+const props = defineProps({
   user: { type: Object, default: null }
 })
 defineEmits(['navigate', 'logout'])
@@ -117,7 +120,9 @@ const QUOTES = [
   '「放学别急着走，走廊尽头的光很好看。」'
 ]
 
-const KEY_DONE = 'aurora_school_done'
+// v2：存档带上日期。旧版是一个裸数组，没有日期 → 第二天的课永远显示「已上」，
+// 等于上学这件事只能玩一天。换 key 是为了让旧存档自然失效，不做迁移。
+const KEY_DONE = 'aurora_school_done_v2'
 const KEY_SITS = 'aurora_school_sits'
 
 const done = ref([])
@@ -125,6 +130,9 @@ const sits = ref(0)
 const quote = ref(QUOTES[0])
 const reading = ref(false)
 let timer = null
+let dayTimer = null
+
+const uid = computed(() => (props.user && props.user.id) || null)
 
 const doneCount = computed(() => done.value.length)
 const today = computed(() => {
@@ -132,17 +140,53 @@ const today = computed(() => {
   return `${d.getMonth() + 1} 月 ${d.getDate()} 日`
 })
 
+const readStatus = computed(() => actionStatus('school.read', uid.value))
+
+function dayKey () {
+  const d = new Date()
+  const p = (n) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
+}
+
+function saveDone () {
+  try {
+    localStorage.setItem(KEY_DONE, JSON.stringify({ date: dayKey(), keys: done.value }))
+  } catch (e) { /* 存不下就只留本次 */ }
+}
+
+/** 读存档：日期不是今天就清空 —— 这就是「自动进入新的一天」 */
+function loadDone () {
+  try {
+    const raw = JSON.parse(localStorage.getItem(KEY_DONE) || 'null')
+    if (raw && typeof raw === 'object' && !Array.isArray(raw) && raw.date === dayKey()) {
+      done.value = (Array.isArray(raw.keys) ? raw.keys : []).filter((k) => lessons.some((l) => l.key === k))
+      return
+    }
+    done.value = []
+    saveDone()
+  } catch (e) {
+    done.value = []
+  }
+}
+
 function attend (key) {
   if (done.value.includes(key)) return
-  done.value = [...done.value, key]
-  // 上课：智力为主，坐久了体力也涨一点
-  gainMany({ wits: 2, vigor: 1 })
-  nudgeMood(3)
-  try { localStorage.setItem(KEY_DONE, JSON.stringify(done.value)) } catch (e) { /* 存不下就只留本次 */ }
+  const res = runAction('school.attend', uid.value, () => {
+    done.value = [...done.value, key]
+    saveDone()
+  })
+  if (!res.ok) {
+    toast.info(actionHint('school.attend', uid.value) || '今天的课已经上完了，明天再来')
+  }
 }
 
 function read () {
   if (reading.value) return
+  // 先看闸门：次数用完就别让人干坐着等动画
+  if (!readStatus.value.ok) {
+    toast.info(actionHint('school.read', uid.value) || '今天的图书角已经坐够了')
+    return
+  }
   reading.value = true
   let i = 0
   // 翻几页的假动作：每 260ms 换一句，六句之后停下
@@ -153,22 +197,40 @@ function read () {
       clearInterval(timer)
       timer = null
       reading.value = false
-      sits.value += 1
-      gain('wits', 1)
-      try { localStorage.setItem(KEY_SITS, String(sits.value)) } catch (e) { /* 同上 */ }
+      // 动画走完才记账发奖；中途被关掉就什么都没有
+      const res = runAction('school.read', uid.value, () => {
+        sits.value += 1
+        try { localStorage.setItem(KEY_SITS, String(sits.value)) } catch (e) { /* 同上 */ }
+      })
+      if (!res.ok) toast.info('今天的图书角已经坐够了，明天再来')
     }
   }, 260)
 }
 
 onMounted(() => {
+  loadDone()
   try {
-    const d = JSON.parse(localStorage.getItem(KEY_DONE) || '[]')
-    if (Array.isArray(d)) done.value = d.filter((k) => lessons.some((l) => l.key === k))
     sits.value = Number(localStorage.getItem(KEY_SITS) || 0) || 0
   } catch (e) { /* 忽略损坏的本地数据 */ }
+
+  // 页面开着跨过零点：每分钟对一次日期，到了新的一天就把点名册翻页
+  dayTimer = setInterval(() => {
+    if (done.value.length && localStorage.getItem(KEY_DONE)) {
+      try {
+        const raw = JSON.parse(localStorage.getItem(KEY_DONE) || 'null')
+        if (raw && raw.date !== dayKey()) {
+          done.value = []
+          saveDone()
+        }
+      } catch (e) { /* 忽略 */ }
+    }
+  }, 60000)
 })
 
-onBeforeUnmount(() => { if (timer) clearInterval(timer) })
+onBeforeUnmount(() => {
+  if (timer) clearInterval(timer)
+  if (dayTimer) clearInterval(dayTimer)
+})
 </script>
 
 <style scoped>

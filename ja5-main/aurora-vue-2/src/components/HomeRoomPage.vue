@@ -69,6 +69,30 @@
           <span class="desk__leg desk__leg--r"></span>
           <span class="desk__cup"></span>
           <span class="desk__books"></span>
+
+          <!-- 今日纪念：花店配的那一束，收在书桌右角 -->
+          <div v-if="memorial" class="memorial" :title="`今日花束：${memorialLabel}`">
+            <svg viewBox="0 0 40 58" aria-hidden="true">
+              <!-- 花茎 -->
+              <path d="M20 30V13" stroke="#9cbb8e" stroke-width="1.6" stroke-linecap="round" />
+              <path d="M20 32L12.5 18" stroke="#9cbb8e" stroke-width="1.4" stroke-linecap="round" />
+              <path d="M20 32L27.5 18" stroke="#9cbb8e" stroke-width="1.4" stroke-linecap="round" />
+              <!-- 主花 -->
+              <circle cx="20" cy="11" r="5.2" :fill="memorialMain" />
+              <circle cx="12.5" cy="16" r="3.6" :fill="memorialMain" />
+              <circle cx="27.5" cy="16" r="3.6" :fill="memorialMain" />
+              <circle cx="18.6" cy="9.6" r="1.6" fill="#fff" opacity=".5" />
+              <!-- 配材 -->
+              <template v-if="memorialFiller">
+                <circle cx="7.5" cy="24" r="2" :fill="memorialFiller" />
+                <circle cx="32.5" cy="24" r="2" :fill="memorialFiller" />
+              </template>
+              <!-- 白瓷瓶 + 束带 -->
+              <path d="M14 30h12l-2 21h-8z" fill="#fffdfb" stroke="#e6d8de" stroke-width="1" />
+              <path d="M14.6 35h10.8" :stroke="memorialWrap" stroke-width="2.4" stroke-linecap="round" />
+            </svg>
+            <span class="memorial__label">{{ memorialLabel }}</span>
+          </div>
         </div>
 
         <!-- 床 -->
@@ -230,12 +254,13 @@
 </template>
 
 <script setup>
-import { onMounted, ref } from 'vue'
+import { onMounted, ref, computed } from 'vue'
 import TownShell from './TownShell.vue'
 import SpaceSnake from './SpaceSnake.vue'
 import TetrisPage from './TetrisPage.vue'
 import FishGamePage from './FishGamePage.vue'
 import { useEconomy } from '../composables/useEconomy'
+import { todayMemorial, optionOf, markMemorialSeen } from '../composables/useFlowerOrders'
 import { searchArticles } from '../api/search'
 import { toast } from '../composables/useToast'
 
@@ -257,6 +282,26 @@ const sleepBusy = ref(false)
 const shelfOpen = ref(false)
 const shelfLoading = ref(false)
 const shelfBooks = ref([])
+
+/* ---------- 今日纪念（花店订单的物证） ---------- */
+const memorial = todayMemorial
+const memorialMain = computed(() => optionOf('main', memorial.value?.main)?.color || '#f4a0b8')
+const memorialFiller = computed(() => {
+  const f = memorial.value?.filler
+  if (!f || f === 'none') return ''
+  return optionOf('filler', f)?.color || ''
+})
+const memorialWrap = computed(() => optionOf('wrap', memorial.value?.wrap)?.color || '#e8bf6a')
+const memorialLabel = computed(() => {
+  const m = memorial.value
+  if (!m) return ''
+  const parts = []
+  const main = optionOf('main', m.main)
+  const filler = optionOf('filler', m.filler)
+  if (main) parts.push(main.name)
+  if (filler && filler.id !== 'none') parts.push(filler.name)
+  return parts.join(' · ')
+})
 
 function openLaptop (key) {
   if (!props.user) {
@@ -342,6 +387,8 @@ onMounted(() => {
   refresh()
   startTicker()
   refreshOwned().catch(() => {})
+  // 回家看到书桌上的花束，就算「看过纪念了」——今日可做的第三个目标
+  markMemorialSeen()
 })
 </script>
 
@@ -520,6 +567,31 @@ onMounted(() => {
   border-radius: 2px;
   background: linear-gradient(180deg, #f3a8c4, #e58bab);
   box-shadow: 0 3px 0 -1px #b7c8ea, 0 6px 0 -2px #a8d3ae;
+}
+
+/* 今日纪念：书桌右角的一小瓶花，出现/换花时轻过渡，不做弹跳 */
+.memorial {
+  position: absolute;
+  right: 1%;
+  bottom: 48%;
+  width: 26px;
+  display: grid;
+  justify-items: center;
+  pointer-events: none;
+  animation: memorial-in .4s var(--ease) both;
+}
+.memorial svg { width: 100%; height: auto; filter: drop-shadow(0 4px 6px rgba(90, 60, 70, .18)); }
+.memorial__label {
+  margin-top: 1px;
+  font-size: 7.5px;
+  line-height: 1.2;
+  letter-spacing: .02em;
+  color: rgba(120, 88, 106, .72);
+  white-space: nowrap;
+}
+@keyframes memorial-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
 }
 
 .laptop {

@@ -40,10 +40,14 @@
         </div>
 
         <div class="next__take">
-          <button type="button" class="take__btn" @click="takeTicket">
-            {{ ticket ? '换一张票' : '取一张车票' }}
+          <button type="button" class="take__btn" :disabled="!ticketStatus.ok" @click="takeTicket">
+            {{ !ticketStatus.ok
+              ? '今天的票取完了'
+              : ticket ? `再取一张（还剩 ${ticketStatus.left} 次）` : '取一张车票' }}
           </button>
-          <span class="take__note">单程 · 不用付钱，镇上的人不买票</span>
+          <span class="take__note">
+            {{ ticketStatus.ok ? '单程 · 不用付钱，镇上的人不买票' : '一天两张就够跑一趟了，明天再来' }}
+          </span>
         </div>
 
         <!-- 车票 -->
@@ -112,10 +116,11 @@
 
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { gain, gainMany, nudgeMood } from '../composables/useStats'
+import { actionStatus, actionHint, runAction } from '../composables/useActions'
+import { toast } from '../composables/useToast'
 import TownShell from './TownShell.vue'
 
-defineProps({
+const props = defineProps({
   user: { type: Object, default: null }
 })
 defineEmits(['navigate', 'logout'])
@@ -169,18 +174,26 @@ function isPast (s) {
   return toMin(s.time) <= minutes(now.value)
 }
 
+/** 今天还能取几张票（统一走 useActions，一天两张） */
+const ticketStatus = computed(() => actionStatus('station.ticket', (props.user && props.user.id) || null))
+
 function takeTicket () {
-  // 赶车的人：敏捷 +1，顺带一点运气
-  gainMany({ agility: 1, luck: 1 })
-  nudgeMood(4)
-  const d = new Date()
-  const pad = (n) => String(n).padStart(2, '0')
-  ticket.value = {
-    id: Date.now(),
-    dest: next.value.dest,
-    date: `${d.getFullYear()}.${pad(d.getMonth() + 1)}.${pad(d.getDate())} ${next.value.time}`,
-    no: `No.${String(Math.floor(Math.random() * 9000) + 1000)}`,
-    seat: Math.random() < 0.5 ? '自由席' : `2 车 ${Math.floor(Math.random() * 40) + 1} 号`
+  const uid = (props.user && props.user.id) || null
+  // 以前这里是无条件 gainMany({ agility: 1, luck: 1 })，
+  // 「换一张票」连点就能把敏捷和幸运刷满。现在一天两张。
+  const res = runAction('station.ticket', uid, () => {
+    const d = new Date()
+    const pad = (n) => String(n).padStart(2, '0')
+    ticket.value = {
+      id: Date.now(),
+      dest: next.value.dest,
+      date: `${d.getFullYear()}.${pad(d.getMonth() + 1)}.${pad(d.getDate())} ${next.value.time}`,
+      no: `No.${String(Math.floor(Math.random() * 9000) + 1000)}`,
+      seat: Math.random() < 0.5 ? '自由席' : `2 车 ${Math.floor(Math.random() * 40) + 1} 号`
+    }
+  })
+  if (!res.ok) {
+    toast.info(actionHint('station.ticket', uid) || '今天的票已经取完了')
   }
 }
 
@@ -304,7 +317,17 @@ onBeforeUnmount(() => { if (timer) clearInterval(timer) })
   box-shadow: 0 16px 30px -18px rgba(255, 150, 180, .9);
   transition: transform .28s var(--ease);
 }
-.take__btn:hover { transform: translateY(-2px); }
+.take__btn:hover:not(:disabled) { transform: translateY(-2px); }
+.take__btn:focus-visible {
+  outline: 2px solid #ffd9e4;
+  outline-offset: 3px;
+}
+.take__btn:disabled {
+  cursor: default;
+  background: rgba(255, 255, 255, .14);
+  color: rgba(255, 232, 240, .5);
+  box-shadow: none;
+}
 .take__note { font-size: 10.5px; letter-spacing: .06em; color: rgba(255, 234, 242, .5); }
 
 /* ---------- 车票 ---------- */
