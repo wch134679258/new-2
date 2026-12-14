@@ -5,6 +5,7 @@
     :tag="shop.tag"
     :title="shop.title"
     :desc="shop.desc"
+    :scene="shop.key"
     @navigate="$emit('navigate', $event)"
     @logout="$emit('logout')"
   >

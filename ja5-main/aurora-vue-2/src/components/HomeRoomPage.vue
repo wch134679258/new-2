@@ -4,7 +4,7 @@
     active="game"
     tag="HOME"
     title="樱见小屋"
-    desc="一室一厅，窗正对着那棵大樱花树。书桌上摊着笔记本，床铺永远是刚晒过的味道。"
+    desc="一室一厅带个小院：进门先换鞋，往里是餐厨和客厅，卧室后面还有一间小卫浴。书桌上摊着笔记本，床铺永远是刚晒过的味道。"
     scene="home"
     @navigate="$emit('navigate', $event)"
     @logout="$emit('logout')"

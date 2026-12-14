@@ -174,21 +174,26 @@ export function divider (d) {
     face = '#f6e8ee',
     cap = '#e3cdd8',
     edge = 'rgba(150, 110, 130, .26)',
-    door = null
+    door = null,
+    doors = null
   } = d
 
-  const inDoor = (u) => door && u > door.at - door.w / 2 && u < door.at + door.w / 2
+  // 一道墙上最多开两个门洞（住宅要「走廊 → 卧室」「走廊 → 卫浴」两个门）
+  // door 仍然可用，行为不变；doors 是它的多门版本
+  const list = doors && doors.length ? doors : (door ? [door] : [])
+  const doorOf = (u) => list.find((dr) => u > dr.at - dr.w / 2 && u < dr.at + dr.w / 2) || null
   const step = 0.4
   const segs = []
 
   for (let u = from; u < to - 1e-6; u += step) {
     const u1 = Math.min(u + step, to)
     const mid = (u + u1) / 2
+    const hit = doorOf(mid)
 
-    if (inDoor(mid)) {
+    if (hit) {
       // 门洞上方保留过梁
-      if (door.z != null) {
-        segs.push({ show: 'lintel', u0: u, u1, doorZ: door.z })
+      if (hit.z != null) {
+        segs.push({ show: 'lintel', u0: u, u1, doorZ: hit.z })
       }
       continue
     }

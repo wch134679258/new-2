@@ -23,7 +23,7 @@
             :stroke="p.stroke || 'none'" :stroke-width="p.sw || 0" :opacity="p.opacity == null ? 1 : p.opacity" />
 
       <!-- 家具 + 隔墙：按 x+y 排序，近的压远的 -->
-      <g v-for="(item, i) in placed" :key="`p${i}`">
+      <g v-for="(item, i) in placed" :key="`p${i}`" :data-p="item.t || 'wall'">
         <path v-for="(p, j) in item.parts" :key="`q${j}`" :d="p.d" :fill="p.fill || 'none'"
               :stroke="p.stroke || 'none'" :stroke-width="p.sw || 0" :opacity="p.opacity == null ? 1 : p.opacity" />
       </g>
@@ -68,9 +68,18 @@ const scene = computed(() => SCENES[props.sceneKey] || SCENES.home)
 const shell = computed(() => {
   const r = scene.value.room
   const parts = roomShell(r)
-  // 院子等附加地面
+  // 院子等附加地面（tile:true 时铺一层砖缝 —— 厨房 / 卫浴用，地面在墙和家具之下）
   ;(scene.value.extras || []).filter((e) => e.kind === 'ground').forEach((g) => {
     parts.push({ d: polyOf([ip(g.x, g.y), ip(g.x + g.w, g.y), ip(g.x + g.w, g.y + g.d), ip(g.x, g.y + g.d)]), fill: g.fill })
+    if (!g.tile) return
+    const st = g.tileStep || 0.42
+    const sc = g.tileStroke || 'rgba(150, 172, 180, .34)'
+    for (let i = g.x + st; i < g.x + g.w - 1e-6; i += st) {
+      parts.push({ d: `M${pt(ip(i, g.y))}L${pt(ip(i, g.y + g.d))}`, fill: 'none', stroke: sc, sw: 0.9 })
+    }
+    for (let j = g.y + st; j < g.y + g.d - 1e-6; j += st) {
+      parts.push({ d: `M${pt(ip(g.x, j))}L${pt(ip(g.x + g.w, j))}`, fill: 'none', stroke: sc, sw: 0.9 })
+    }
   })
   return parts
 })
@@ -85,25 +94,28 @@ const wallParts = computed(() => {
   return out
 })
 
-/** 地上的件：按 x+y 排序（不能叫 props —— 会和 defineProps 的返回值撞名） */
+/** 地上的件：按 x+y 排序（不能叫 props —— 会和 defineProps 的返回值撞名）
+ *  dz 可以覆盖排序深度：地毯这类贴地的件给个很小的 dz，才不会被它后面的家具压住 */
 const placed = computed(() => {
   const list = []
+  const depthOf = (p) => (p.dz != null ? p.dz : p.x + p.y + (p.d || 0) * 0.5)
   ;(scene.value.props || []).forEach((p) => {
     const parts = drawProp(p)
-    if (parts.length) list.push({ depth: p.x + p.y + (p.d || 0) * 0.5, parts })
+    if (parts.length) list.push({ depth: depthOf(p), t: p.type, parts })
   })
   // 院子里的东西（秋千、花坛、栅栏）跟房子一起排
   ;(scene.value.extras || []).filter((e) => e.type).forEach((e) => {
     const parts = drawProp(e)
-    if (parts.length) list.push({ depth: e.x + e.y + (e.w || 0) * 0.5, parts })
+    if (parts.length) list.push({ depth: depthOf(e), t: e.type, parts })
   })
   // 隔墙：切成小段跟进队列，家具才不会整片压在墙前面
   ;(scene.value.dividers || []).forEach((d) => {
     divider(d).forEach((seg) => list.push({ depth: seg.depth, parts: seg.parts }))
-    if (d.door) {
-      const df = doorFrame(d.axis || 'y', d.at, d.door.at, d.door.w, d.door.z || 38, d.doorColor || '#c9a183')
-      list.push({ depth: d.at + d.door.at, parts: df })
-    }
+    const list2 = d.doors && d.doors.length ? d.doors : (d.door ? [d.door] : [])
+    list2.forEach((dr) => {
+      const df = doorFrame(d.axis || 'y', d.at, dr.at, dr.w, dr.z || 38, d.doorColor || '#c9a183')
+      list.push({ depth: d.at + dr.at, parts: df })
+    })
   })
   return list.sort((a, b) => a.depth - b.depth)
 })
@@ -226,6 +238,28 @@ const PROP_WALLS = {
     parts.push(onWall(face, 0, 0, u0 + w * 0.52, u0 + w * 0.58, z + 1.2, z + 5.2, 'rgba(206, 232, 238, .95)'))
     parts.push(onWall(face, 0, 0, u0 + w * 0.48, u0 + w * 0.62, z + 5.2, z + 6.4, '#9cbb8e'))
     parts.push(onWall(face, 0, 0, u0 + w * 0.72, u0 + w * 0.8, z + 1.2, z + 4.2, '#b189c4'))
+    return parts
+  },
+
+  /** 店里挂的黑板菜单：木框 + 几行长短不一的粉笔字（不是学校的整面黑板） */
+  menuBoard (s) {
+    const { face = 'right', u0 = 0.9, u1 = 2.3, z0 = 34, z1 = 52 } = s
+    const f = s.c || '#c9a183'
+    const parts = [
+      onWall(face, 0, 0, u0, u1, z0, z1, '#3f4a41'),
+      onWall(face, 0, 0, u0 - 0.04, u1 + 0.04, z0 - 1.8, z0, f),
+      onWall(face, 0, 0, u0 - 0.04, u1 + 0.04, z1, z1 + 1.8, f),
+      onWall(face, 0, 0, u0 - 0.04, u0, z0, z1, f),
+      onWall(face, 0, 0, u1, u1 + 0.04, z0, z1, f)
+    ]
+    // 粉笔字：第一行是标题（亮一点），下面三行长长短短
+    const rows = [[0.1, 0.62, 0.85], [0.12, 0.8, 0.6], [0.12, 0.58, 0.55], [0.24, 0.7, 0.45]]
+    rows.forEach(([a, b, op], i) => {
+      const z = z1 - 6.5 - i * ((z1 - z0 - 11) / 4)
+      parts.push(onWall(face, 0, 0, u0 + (u1 - u0) * a, u0 + (u1 - u0) * b, z - 1.4, z, `rgba(255, 250, 240, ${op})`))
+    })
+    // 粉笔槽
+    parts.push(onWall(face, 0, 0, u0 - 0.02, u1 + 0.02, z0 - 1.8, z0 - 0.9, '#a89078'))
     return parts
   },
 

@@ -5,7 +5,7 @@
     <main class="subpage shell">
       <header class="subhead">
         <span class="subhead__tag">{{ tag }}</span>
-        <h1>{{ title }}</h1>
+        <h1>{{ props.title }}</h1>
         <p v-if="desc">{{ desc }}</p>
       </header>
 
